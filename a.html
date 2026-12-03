@@ -47,8 +47,6 @@
   .tabs { display: flex; border-bottom: 1px solid #EEE; position: sticky; top: 52px; background: #FFF; z-index: 4; }
   .tab { flex: 1; padding: 13px 0; font-size: 14px; color: #888; text-align: center; }
   .tab.on { color: #111; font-weight: 700; border-bottom: 2px solid #111; }
-  #detail-panel { scroll-margin-top: 100px; }
-  .detail-size { padding: 16px 16px 0; }
   .detail-img { margin: 0 16px 8px; height: 260px; background: #F7F5F2; border-radius: 6px; display: flex; align-items: center; justify-content: center; color: #BBB; font-size: 13px; }
   .detail-img:first-of-type { margin-top: 16px; }
   .size-table { margin: 24px 16px; }
@@ -71,16 +69,16 @@
   .sheet-head { display: flex; flex: none; justify-content: space-between; align-items: center; margin: 0 16px 14px; }
   .sheet-head b { font-size: 17px; }
   .sheet-body { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 16px 8px; }
-  .fit-info { margin-bottom: 16px; }
-  .fit-info h3 { font-size: 15px; margin-bottom: 8px; }
-  .measure-scroll { overflow-x: auto; }
-  .measure-scroll:focus-visible { outline: 2px solid #111; outline-offset: -2px; }
-  .measure-scroll table { min-width: 18rem; white-space: nowrap; font-variant-numeric: tabular-nums; }
-  .measure-scroll th, .measure-scroll td { padding-inline: 8px; }
-  .model-fit { display: flex; flex-wrap: wrap; gap: 8px; }
-  .model-fit > div { flex: 1 1 5rem; min-width: 0; padding: 8px 10px; background: #F7F7F7; border-radius: 8px; overflow-wrap: anywhere; }
-  .model-fit dt { color: #666; font-size: 12px; }
-  .model-fit dd { margin-top: 4px; font-size: 14px; font-weight: 600; }
+  .sheet-info { margin-bottom: 16px; }
+  .sheet-info h3 { font-size: 15px; margin-bottom: 8px; }
+  .sheet-measure-scroll { overflow-x: auto; }
+  .sheet-measure-scroll:focus-visible { outline: 2px solid #111; outline-offset: -2px; }
+  .sheet-measure-scroll table { min-width: 18rem; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .sheet-measure-scroll th, .sheet-measure-scroll td { padding-inline: 8px; }
+  .sheet-model { display: flex; flex-wrap: wrap; gap: 8px; }
+  .sheet-model > div { flex: 1 1 5rem; min-width: 0; padding: 8px 10px; background: #F7F7F7; border-radius: 8px; overflow-wrap: anywhere; }
+  .sheet-model dt { color: #666; font-size: 12px; }
+  .sheet-model dd { margin-top: 4px; font-size: 14px; font-weight: 600; }
   .sheet .label { font-size: 13px; color: #666; margin-bottom: 8px; }
   .radio { width: 100%; display: flex; align-items: center; gap: 10px; padding: 13px 14px; border: 1px solid #E2E2E2; border-radius: 10px; margin-bottom: 8px; font-size: 15px; }
   .radio .dot { width: 20px; height: 20px; border-radius: 50%; border: 2px solid #BBB; flex: none; }
@@ -186,7 +184,6 @@ const PRODUCTS = [
 const state = {
   page: "home",          // home | detail | cart | done
   productId: null,
-  detailTab: "product",
   category: "전체",
   sheetOpen: false,      // 옵션 시트 열림 여부
   selectedSize: null,
@@ -206,7 +203,6 @@ const cartCount = () => state.cart.reduce((s, i) => s + i.qty, 0);
 function go(page, productId) {
   state.page = page;
   if (productId) state.productId = productId;
-  state.detailTab = "product";
   state.sheetOpen = false; state.selectedSize = null; state.warn = false;
   render(); window.scrollTo(0, 0);
 }
@@ -274,17 +270,8 @@ function MeasurementTable(measure) {
       </table>`;
 }
 
-function selectDetailTab(tab) {
-  state.detailTab = tab;
-  render();
-  document.getElementById(`detail-tab-${tab}`).focus({ preventScroll: true });
-  document.getElementById("detail-panel").scrollIntoView({ block: "start" });
-}
-
 function DetailPage() {
   const p = findProduct(state.productId);
-  const fitInfo = ProductFitInfo(p, "detail-measure-title");
-  const sizeSelected = Boolean(fitInfo) && state.detailTab === "size";
   const detailImages = Array.from({ length: 12 }, (_, i) => `<div class="detail-img">상세 이미지 ${i + 1}/12</div>`).join("");
   // 실측 사이즈 표: 상세 이미지 12장 아래, 페이지 맨 아래에 있음
   const sizeTable = p.measure ? `
@@ -301,20 +288,10 @@ function DetailPage() {
       ${priceRow(p)}
       <p class="rv">★ ${p.rating} · 리뷰 ${p.reviews}</p>
     </div>
-    <div class="tabs">
-      ${fitInfo ? `
-        <button type="button" id="detail-tab-product" class="tab${sizeSelected ? "" : " on"}" aria-controls="detail-panel" aria-pressed="${!sizeSelected}" onclick="selectDetailTab('product')">상품정보</button>
-        <button type="button" id="detail-tab-size" class="tab${sizeSelected ? " on" : ""}" aria-controls="detail-panel" aria-pressed="${sizeSelected}" onclick="selectDetailTab('size')">사이즈</button>
-      ` : `<span class="tab on">상품정보</span>`}
-      <span class="tab">리뷰 ${p.reviews}</span><span class="tab">문의</span>
-    </div>
-    <div id="detail-panel">
-      ${sizeSelected ? `<div class="detail-size">${fitInfo}</div>` : `
-        ${detailImages}
-        ${sizeTable}
-        <p class="notice">배송: 결제 후 1~3일 이내 출고 · 교환/반품: 수령 후 7일 이내 신청 가능</p>
-      `}
-    </div>
+    <div class="tabs"><span class="tab on">상품정보</span><span class="tab">리뷰 ${p.reviews}</span><span class="tab">문의</span></div>
+    ${detailImages}
+    ${sizeTable}
+    <p class="notice">배송: 결제 후 1~3일 이내 출고 · 교환/반품: 수령 후 7일 이내 신청 가능</p>
     <div class="bottom-bar">
       <button class="heart" aria-label="찜하기">♡</button>
       <button class="btn" onclick="openSheet()">구매하기</button>
@@ -338,22 +315,12 @@ function ModelFitInfo(model) {
   ].filter(({ value }) => value != null && value !== "");
   if (!measurements.length) return "";
 
-  return `<section class="fit-info">
+  return `<section class="sheet-info">
     <h3>모델 착용 정보</h3>
-    <dl class="model-fit">
+    <dl class="sheet-model">
       ${measurements.map(({ label, value, unit }) => `<div><dt>${label}</dt><dd>${value}${unit}</dd></div>`).join("")}
     </dl>
   </section>`;
-}
-
-function ProductFitInfo(product, measurementTitleId) {
-  const measureInfo = product.measure ? `<section class="fit-info">
-    <h3 id="${measurementTitleId}">실측 사이즈 (cm)</h3>
-    <div class="measure-scroll" role="region" aria-labelledby="${measurementTitleId}" tabindex="0">
-      ${MeasurementTable(product.measure)}
-    </div>
-  </section>` : "";
-  return measureInfo + ModelFitInfo(product.model);
 }
 
 function OptionSheet(p) {
@@ -362,7 +329,13 @@ function OptionSheet(p) {
       <div class="handle"></div>
       <div class="sheet-head"><b>옵션 선택</b></div>
       <div class="sheet-body">
-        ${ProductFitInfo(p, "sheet-measure-title")}
+        ${p.measure ? `<section class="sheet-info">
+          <h3 id="sheet-measure-title">실측 사이즈 (cm)</h3>
+          <div class="sheet-measure-scroll" role="region" aria-labelledby="sheet-measure-title" tabindex="0">
+            ${MeasurementTable(p.measure)}
+          </div>
+        </section>` : ""}
+        ${ModelFitInfo(p.model)}
         <p class="label">사이즈</p>
         ${p.sizes.map((s) => `
           <button class="radio ${state.selectedSize === s.size ? "on" : ""}" ${s.stock === "품절" ? "disabled" : ""} onclick="pickSize('${s.size}')">
@@ -426,13 +399,13 @@ function render() {
   const pages = { home: HomePage, detail: DetailPage, cart: CartPage, done: DonePage };
   const app = document.getElementById("app");
   const sheetScrollTop = app.querySelector(".sheet-body")?.scrollTop ?? 0;
-  const measureScrollLeft = app.querySelector(".sheet-body .measure-scroll")?.scrollLeft ?? 0;
+  const measureScrollLeft = app.querySelector(".sheet-measure-scroll")?.scrollLeft ?? 0;
   app.innerHTML = pages[state.page]();
 
   if (state.sheetOpen) {
     const sheetBody = app.querySelector(".sheet-body");
     sheetBody.scrollTop = state.warn ? sheetBody.scrollHeight : sheetScrollTop;
-    const measureScroll = sheetBody.querySelector(".measure-scroll");
+    const measureScroll = sheetBody.querySelector(".sheet-measure-scroll");
     if (measureScroll) measureScroll.scrollLeft = measureScrollLeft;
   }
 }
