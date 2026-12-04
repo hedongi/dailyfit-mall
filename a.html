@@ -68,13 +68,17 @@
   .sheet-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
   .sheet-head b { font-size: 17px; }
   .sheet .label { font-size: 13px; color: #666; margin-bottom: 8px; }
-  .sheet-size-table { margin-bottom: 12px; }
-  .sheet-size-table caption { text-align: left; font-weight: 700; padding-bottom: 8px; }
+  .sheet-guide { margin-bottom: 16px; }
+  .sheet-guide h2 { font-size: 15px; margin-bottom: 8px; }
+  .sheet-size-table { font-variant-numeric: tabular-nums; }
   .sheet-size-table .selected > * { background: #EAF0F8; font-weight: 700; }
   .approved-size-scroll { overflow-x: auto; }
   .approved-item-meta { color: #666; font-size: 13px; }
-  .sheet-size-table th { padding-inline: 5px; white-space: nowrap; }
-  .sheet .model-info { margin-bottom: 12px; color: #666; font-size: 13px; }
+  .sheet-size-table th, .sheet-size-table td { padding-inline: 8px; white-space: nowrap; }
+  .model-info { display: flex; flex-wrap: wrap; gap: 8px 16px; padding: 10px 12px; background: #F7F7F7; border-radius: 10px; font-size: 13px; line-height: 1.5; }
+  .model-info div { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 6px; }
+  .model-info dt { color: #666; }
+  .model-info dd { font-weight: 600; }
   .radio { width: 100%; display: flex; align-items: center; gap: 10px; padding: 11px 12px; border: 2px solid #EAEAEA; border-radius: 10px; margin-bottom: 8px; font-size: 15px; }
   .radio .dot { width: 20px; height: 20px; border-radius: 50%; border: 2px solid #BBB; flex: none; }
   .radio.on { border: 2px solid #111; }
@@ -120,6 +124,8 @@ const PRODUCTS = [
     id: "denim", itemId: 1001, category: "하의", brand: "데일리핏 스탠다드", name: "와이드 데님 팬츠",
     price: 49900, discount: 20, rating: 4.6, reviews: 128, shape: "pants", color: "#4A6A9A",
     sizes: [{ size: "S", stock: "있음" }, { size: "M", stock: "있음" }, { size: "L", stock: "품절 임박" }],
+    measure: { cols: ["허리", "허벅지", "밑위", "총장"], rows: { S: [72, 31, 28, 100], M: [76, 32.5, 29, 101], L: [80, 34, 30, 102] } },
+    model: { height: 168, weight: 54, size: "M" },
     sizeReview: { count: 128, small: 62, fit: 31, large: 7,
       similar: [
         { body: "165cm · 55kg", bought: "M", text: "허리가 살짝 작아요. 평소 M인데 L도 괜찮았을 듯해요." },
@@ -132,7 +138,7 @@ const PRODUCTS = [
     id: "tee", itemId: 1002, category: "상의", brand: "데일리핏 스탠다드", name: "베이직 반팔 티셔츠",
     price: 19900, discount: 10, rating: 4.7, reviews: 312, shape: "tee", color: "#F4F1EA",
     sizes: [{ size: "S", stock: "있음" }, { size: "M", stock: "있음" }, { size: "L", stock: "있음" }],
-
+    measure: { cols: ["어깨", "가슴", "총장"], rows: { S: [44, 50, 66], M: [46, 53, 68], L: [48, 56, 70] } },
     sizeReview: { count: 96, small: 12, fit: 80, large: 8, similar: [] },
     exchangeFree: true
   },
@@ -140,6 +146,7 @@ const PRODUCTS = [
     id: "shirt", itemId: 1003, category: "상의", brand: "데일리핏", name: "오버핏 린넨 셔츠",
     price: 39900, discount: 15, rating: 4.5, reviews: 64, shape: "shirt", color: "#D9E2EC",
     sizes: [{ size: "M", stock: "있음" }, { size: "L", stock: "있음" }],
+    model: { height: 172, weight: 56, size: "M" },
     sizeReview: { count: 14, small: 20, fit: 70, large: 10, similar: [] },
     exchangeFree: true
   },
@@ -147,6 +154,8 @@ const PRODUCTS = [
     id: "cardigan", itemId: 1004, category: "아우터", brand: "데일리핏", name: "울 블렌드 니트 가디건",
     price: 59900, discount: 25, rating: 4.8, reviews: 87, shape: "cardigan", color: "#B9A48A",
     sizes: [{ size: "FREE", stock: "있음" }],
+    measure: { cols: ["어깨", "가슴", "총장"], rows: { FREE: [50, 58, 64] } },
+    model: { height: 166, weight: 50, size: "FREE" },
     sizeReview: { count: 87, small: 5, fit: 85, large: 10, similar: [] },
     exchangeFree: false
   },
@@ -215,7 +224,7 @@ function approvedSizeInfo(p) {
   }
   if (!data) return null;
 
-  const { rows, model } = data;
+  const { rows } = data;
   const sizes = p.sizes.map(({ size }) => size);
   const hasColumns = Array.isArray(data.columns);
   const labels = hasColumns ? data.columns : [...LEGACY_COLUMNS, ...(EXTRA_COLUMNS[p.id] ?? [])];
@@ -226,9 +235,7 @@ function approvedSizeInfo(p) {
     cols: columns.map(({ label }) => label),
     rows: Object.fromEntries(sizes.map((size) => [size, columns.map(({ index }) => rows[size][index])]))
   } : null;
-  const validModel = Number.isFinite(model?.height) && sizes.includes(model.size);
-
-  return { ...data, measure, model: validModel ? model : null };
+  return { ...data, measure };
 }
 
 function customerProduct(p) {
@@ -352,19 +359,40 @@ function pickSize(button) {
   }
 }
 
-function SheetSizeInfo(approved) {
-  if (!approved) return "";
-  const { measure, model } = approved;
-  const table = measure ? `<div class="approved-size-scroll"><table class="sheet-size-table">
-    <caption>실측 사이즈 (cm)</caption>
-    <thead><tr><th scope="col">사이즈</th>${measure.cols.map((col) => `<th scope="col">${escapeHtml(col)}</th>`).join("")}</tr></thead>
-    <tbody>${Object.entries(measure.rows).map(([size, values]) => `
-      <tr data-size="${size}"${state.selectedSize === size ? ' class="selected"' : ""}>
-        <th scope="row">${size}</th>${values.map((value) => `<td>${value}</td>`).join("")}
-      </tr>`).join("")}</tbody>
-  </table></div>` : "";
-  const modelInfo = model ? `<p class="model-info">모델 키 ${model.height}cm${Number.isFinite(model.weight) ? ` · 모델 몸무게 ${model.weight}kg` : ""} · 모델 착용 사이즈 ${model.size}</p>` : "";
-  return table + modelInfo;
+function SheetMeasurements(measure) {
+  if (!measure) return "";
+
+  return `<section class="sheet-guide">
+    <h2 id="sheet-measurements">실측 사이즈 (cm)</h2>
+    <div class="approved-size-scroll" tabindex="0" role="region" aria-labelledby="sheet-measurements">
+      <table class="sheet-size-table" aria-labelledby="sheet-measurements">
+        <thead><tr><th scope="col">사이즈</th>${measure.cols.map((col) => `<th scope="col">${escapeHtml(col)}</th>`).join("")}</tr></thead>
+        <tbody>${Object.entries(measure.rows).map(([size, values]) => `
+          <tr data-size="${size}"${state.selectedSize === size ? ' class="selected"' : ""}>
+            <th scope="row">${size}</th>${values.map((value) => `<td>${value}</td>`).join("")}
+          </tr>`).join("")}</tbody>
+      </table>
+    </div>
+  </section>`;
+}
+
+function SheetModelInfo(model, sizes) {
+  if (!model) return "";
+  const fields = [];
+  if (Number.isFinite(model.height)) fields.push({ label: "키", value: `${model.height}cm` });
+  if (Number.isFinite(model.weight)) fields.push({ label: "몸무게", value: `${model.weight}kg` });
+  if (sizes.some(({ size }) => size === model.size)) fields.push({ label: "착용 사이즈", value: escapeHtml(model.size) });
+  if (!fields.length) return "";
+
+  return `<section class="sheet-guide">
+    <h2>모델 착용 정보</h2>
+    <dl class="model-info">${fields.map(({ label, value }) => `<div><dt>${label}</dt><dd>${value}</dd></div>`).join("")}</dl>
+  </section>`;
+}
+
+function SheetSizeInfo(p) {
+  const { measure, model } = p.approved ?? p;
+  return SheetMeasurements(measure) + SheetModelInfo(model, p.sizes);
 }
 
 function OptionSheet(p) {
@@ -373,8 +401,8 @@ function OptionSheet(p) {
       <div class="sheet-content">
         <div class="handle"></div>
         <div class="sheet-head"><b>옵션 선택</b></div>
+        <div id="approved-sheet-size">${SheetSizeInfo(p)}</div>
         <p class="label">사이즈</p>
-        <div id="approved-sheet-size">${SheetSizeInfo(p.approved)}</div>
         ${p.sizes.map((s) => `
           <button class="radio ${state.selectedSize === s.size ? "on" : ""}" value="${s.size}" aria-pressed="${state.selectedSize === s.size}" ${s.stock === "품절" ? "disabled" : ""} onclick="pickSize(this)">
             <span class="dot"></span>${s.size}${s.stock !== "있음" ? `<span class="stock">${s.stock}</span>` : ""}
@@ -400,7 +428,7 @@ function refreshApprovedSizeInfo(key) {
   document.querySelector(".hero svg").setAttribute("aria-label", p.name + " 이미지");
   document.getElementById("approved-item-meta").innerHTML = ApprovedItemMeta(p);
   const sheet = document.getElementById("approved-sheet-size");
-  if (sheet) sheet.innerHTML = SheetSizeInfo(p.approved);
+  if (sheet) sheet.innerHTML = SheetSizeInfo(p);
 }
 
 window.addEventListener("storage", (event) => {
