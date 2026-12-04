@@ -218,7 +218,9 @@ function approvedData(value) {
 function approvedSizeInfo(p) {
   let data;
   try {
-    data = approvedData(localStorage.getItem(REVIEW_STORAGE_PREFIX + p.itemId));
+    const stored = localStorage.getItem(REVIEW_STORAGE_PREFIX + p.itemId);
+    if (stored === null) return undefined;
+    data = approvedData(stored);
   } catch {
     return null;
   }
@@ -391,7 +393,7 @@ function SheetModelInfo(model, sizes) {
 }
 
 function SheetSizeInfo(p) {
-  const { measure, model } = p.approved ?? p;
+  const { measure, model } = p.approved === undefined ? p : (p.approved ?? {});
   return SheetMeasurements(measure) + SheetModelInfo(model, p.sizes);
 }
 
@@ -435,7 +437,8 @@ window.addEventListener("storage", (event) => {
   if (event.storageArea !== localStorage) return;
   if (event.key === null || (
     event.key.startsWith(REVIEW_STORAGE_PREFIX) &&
-    JSON.stringify(approvedData(event.oldValue)) !== JSON.stringify(approvedData(event.newValue))
+    (event.oldValue === null || event.newValue === null ||
+      JSON.stringify(approvedData(event.oldValue)) !== JSON.stringify(approvedData(event.newValue)))
   )) refreshApprovedSizeInfo(event.key);
 });
 window.addEventListener("pageshow", (event) => {
